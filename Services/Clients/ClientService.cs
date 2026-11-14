@@ -32,8 +32,10 @@ public class ClientService(AppDbContext db) : IClientService
     return client.ToResponse();
   }
 
-  public async Task<ClientResponseDTO> Create(ClientCreateDTO dto)
+  public async Task<ClientMutateResult> Create(ClientCreateDTO dto)
   {
+    await CheckForDuplicateNameEmailPhone(dto.Name, dto.Email, dto.Phone);
+
     await using var transaction = await _db.Database.BeginTransactionAsync();
     try
     {
@@ -63,7 +65,7 @@ public class ClientService(AppDbContext db) : IClientService
       await _db.SaveChangesAsync();
       await transaction.CommitAsync();
 
-      return client.ToResponse();
+      return ClientMutateResult.Success;
     }
     catch
     {
@@ -72,15 +74,17 @@ public class ClientService(AppDbContext db) : IClientService
     }
   }
 
-  public async Task<ClientResponseDTO?> Update(ClientUpdateDTO dto, int id)
+  public async Task<ClientMutateResult> Update(ClientUpdateDTO dto, int id)
   {
     var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == id);
-    if (client is null) return null;
+    if (client is null) return ClientMutateResult.NotFound;
+
+    await CheckForDuplicateNameEmailPhone(dto.Name, dto.Email, dto.Phone);
 
     client.Update(dto);
     await _db.SaveChangesAsync();
 
-    return client.ToResponse();
+    return ClientMutateResult.Success;
   }
 
   public async Task<bool> Delete(int id)
@@ -92,5 +96,27 @@ public class ClientService(AppDbContext db) : IClientService
     await _db.SaveChangesAsync();
 
     return true;
+  }
+
+  private async Task<ClientMutateResult?> CheckForDuplicateNameEmailPhone(string? name, string? email, string? phone)
+  {
+    if (name is not null)
+    {
+      Client? existingNameClient = await _db.Clients.FirstOrDefaultAsync(c => c.Name == name);
+      if (existingNameClient is not null) return ClientMutateResult.NameConflict;
+    }
+
+    if (email is not null)
+    {
+      Client? existingEmailClient = await _db.Clients.FirstOrDefaultAsync(c => c.Email == email);
+      if (existingEmailClient is not null) return ClientMutateResult.EmailConflict;
+    }
+
+    if (phone is not null) {
+      Client? existingPhoneClient = await _db.Clients.FirstOrDefaultAsync(c => c.Phone == phone);
+      if (existingPhoneClient is not null) return ClientMutateResult.PhoneConflict;
+    }
+
+    return null;
   }
 }

@@ -8,9 +8,9 @@ public interface IClientService
 
     Task<ClientResponseDTO?> FindOne(int id);
 
-    Task<ClientResponseDTO> Create(ClientCreateDTO dto);
+    Task<ClientMutateResult> Create(ClientCreateDTO dto);
 
-    Task<ClientResponseDTO?> Update(ClientUpdateDTO dto, int id);
+    Task<ClientMutateResult> Update(ClientUpdateDTO dto, int id);
     
     Task<bool> Delete(int id);
 }

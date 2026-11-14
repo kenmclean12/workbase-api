@@ -31,17 +31,30 @@ public class ClientController(IClientService clientService) : ControllerBase
     [Authorize(Policy = "AdminOrManager")]
     public async Task<IActionResult> Create(ClientCreateDTO dto)
     {
-        ClientResponseDTO client = await _clientService.Create(dto);
-        return Created($"client/{client.Id}", client);
+        ClientMutateResult result = await _clientService.Create(dto);
+        return result switch
+        {
+            ClientMutateResult.NameConflict => Conflict("A client already exists with the name provided"),
+            ClientMutateResult.EmailConflict => Conflict("A client already exists with the provided email"),
+            ClientMutateResult.PhoneConflict => Conflict("A client already exists with the phone number provided"),
+            ClientMutateResult.Success => NoContent(),
+            _ => StatusCode(StatusCodes.Status500InternalServerError)
+        };
     }
 
     [HttpPatch("{id:int}")]
     [Authorize(Policy = "AdminOrManager")]
     public async Task<IActionResult> Update(ClientUpdateDTO dto, int id)
     {
-        ClientResponseDTO? client = await _clientService.Update(dto, id);
-        if (client is null) return NotFound($"No client was found with the provided id: {id}");
-        return NoContent();
+        ClientMutateResult client = await _clientService.Update(dto, id);
+        return client switch { 
+            ClientMutateResult.NotFound => NotFound($"No client was found with the provided id: {id}"),
+            ClientMutateResult.NameConflict => Conflict("A client already exists with the name provided"),
+            ClientMutateResult.EmailConflict => Conflict("A client already exists with the provided email"),
+            ClientMutateResult.PhoneConflict => Conflict("A client already exists with the phone number provided"),
+            ClientMutateResult.Success => NoContent(),
+            _ => StatusCode(StatusCodes.Status500InternalServerError)
+        };
     }
 
     [HttpDelete("{id:int}")]
