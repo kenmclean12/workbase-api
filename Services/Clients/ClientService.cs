@@ -34,7 +34,8 @@ public class ClientService(AppDbContext db) : IClientService
 
   public async Task<ClientMutateResult> Create(ClientCreateDTO dto)
   {
-    await CheckForDuplicateNameEmailPhone(dto.Name, dto.Email, dto.Phone);
+    ClientMutateResult? nameEmailPhoneCheck = await CheckForDuplicateNameEmailPhone(dto.Name, dto.Email, dto.Phone);
+    if (nameEmailPhoneCheck is ClientMutateResult result) return result;
 
     await using var transaction = await _db.Database.BeginTransactionAsync();
     try
@@ -79,7 +80,8 @@ public class ClientService(AppDbContext db) : IClientService
     var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == id);
     if (client is null) return ClientMutateResult.NotFound;
 
-    await CheckForDuplicateNameEmailPhone(dto.Name, dto.Email, dto.Phone);
+    ClientMutateResult? nameEmailPhoneCheck = await CheckForDuplicateNameEmailPhone(dto.Name, dto.Email, dto.Phone);
+    if (nameEmailPhoneCheck is ClientMutateResult result) return result;
 
     client.Update(dto);
     await _db.SaveChangesAsync();
