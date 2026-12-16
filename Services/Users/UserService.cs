@@ -47,16 +47,18 @@ public class UserService(AppDbContext db) : IUserService
         return [.. users.Select(u => u.ToResponse())];
     }
 
-    public async Task<UserResponseDTO?> Create(UserCreateDTO dto)
+    public async Task<UserCreateResult> Create(UserCreateDTO dto, UserRole actorRole)
     {
+        if (!RoleAuthorization.CanAssignRole(actorRole, dto.Role)) return UserCreateResult.CannotAssignRole;
+
         User? existingEmailUser = await _db.Users.FirstOrDefaultAsync(u => u.Email == dto.Email);
-        if (existingEmailUser is not null) return null;
+        if (existingEmailUser is not null) return UserCreateResult.ExistingEmailUser;
 
         User user = User.Create(dto);
         _db.Users.Add(user);
         await _db.SaveChangesAsync();
 
-        return user.ToResponse();
+        return UserCreateResult.Success;
     }
 
     public async Task<UserUpdateResult> Update(UserUpdateDTO dto, int actorId, UserRole actorRole, int id)

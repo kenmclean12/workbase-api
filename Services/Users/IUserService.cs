@@ -13,7 +13,7 @@ public interface IUserService
 
     Task<ICollection<UserResponseDTO>> FindClientUsers(int clientId);
 
-    Task<UserResponseDTO?> Create(UserCreateDTO dto);
+    Task<UserCreateResult> Create(UserCreateDTO dto, UserRole actorRole);
 
     Task<UserUpdateResult> Update(UserUpdateDTO dto, int actorId, UserRole actorRole, int id);
 

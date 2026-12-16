@@ -21,8 +21,8 @@ public class AuthController(IAuthService authService) : ControllerBase
         {
             return result.Failure switch
             {
-                LoginFailure.UserNotFound => NotFound($"No user was found with the provided email: {dto.Email}"),
-                LoginFailure.WrongPassword => BadRequest($"Password does not match the stored password for user email: {dto.Email}"),
+                LoginFailure.UserNotFound => NotFound("No user was found with the provided email"),
+                LoginFailure.WrongPassword => BadRequest("Password does not match the stored password for user email"),
                 _ => StatusCode(StatusCodes.Status500InternalServerError)
             };
         }
@@ -40,7 +40,7 @@ public class AuthController(IAuthService authService) : ControllerBase
             return result.Failure switch
             {
                 RegisterFailure.InvalidToken => StatusCode(StatusCodes.Status403Forbidden, "Failed to convert invite token to byte array"),
-                RegisterFailure.InviteNotFound => NotFound($"No invite was found for the provided email: {dto.Email}"),
+                RegisterFailure.InviteNotFound => NotFound("No invite was found for the provided email"),
                 _ => StatusCode(StatusCodes.Status500InternalServerError)
             };
         }
@@ -59,7 +59,7 @@ public class AuthController(IAuthService authService) : ControllerBase
             {
                 RefreshAccessTokenFailure.InvalidToken => StatusCode(StatusCodes.Status403Forbidden, "Failed to convert refresh token to byte array"),
                 RefreshAccessTokenFailure.RefreshTokenNotFound => NotFound("Refresh token not found with the provided token string"),
-                RefreshAccessTokenFailure.UserNotFound => NotFound($"No user was found with the id provided by the matched refresh token"),
+                RefreshAccessTokenFailure.UserNotFound => NotFound("No user was found with the id provided by the matched refresh token"),
                 _ => StatusCode(StatusCodes.Status500InternalServerError)
             };
         }

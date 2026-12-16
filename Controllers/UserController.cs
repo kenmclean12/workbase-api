@@ -2,7 +2,6 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using newproj.DTO.User;
-using newproj.Helpers;
 using newproj.Models.Users;
 using newproj.Services.Users;
 
@@ -45,9 +44,18 @@ public class UserController(IUserService userService) : ControllerBase
     [Authorize(Policy = "AdminOrManager")]
     public async Task<IActionResult> Create(UserCreateDTO dto)
     {
-        UserResponseDTO? user = await _userService.Create(dto);
-        if (user is null) return Conflict($"User already exists with the provided email: {dto.Email}");
-        return Created($"/users/{user.Id}", user);
+        if (!Enum.TryParse(User.FindFirstValue(ClaimTypes.Role), out UserRole actorRole) || !Enum.IsDefined(actorRole)) {
+            return StatusCode(StatusCodes.Status401Unauthorized, "No role was found from the provided token");
+        }
+
+        UserCreateResult result = await _userService.Create(dto, actorRole);
+        return result switch
+        {
+            UserCreateResult.CannotAssignRole => StatusCode(StatusCodes.Status401Unauthorized, "You are not permitted to assign this role"),
+            UserCreateResult.ExistingEmailUser => StatusCode(StatusCodes.Status409Conflict, "A user already exists with the provided email"),
+            UserCreateResult.Success => NoContent(),
+            _ => StatusCode(StatusCodes.Status500InternalServerError)
+        };
     }
 
     [HttpPatch("{id:int}")]
@@ -80,19 +88,10 @@ public class UserController(IUserService userService) : ControllerBase
             UserUpdateResult.UserNotFound => NotFound($"No user was found with the provided id: {id}"),
             UserUpdateResult.CannotManageRole => StatusCode(StatusCodes.Status403Forbidden, "You are not allowed to make changes to a user with a higher role than yourself"),
             UserUpdateResult.CannotAssignRole => StatusCode(StatusCodes.Status403Forbidden, "You are not permitted to assign this role, based on the role of your user"),
-            UserUpdateResult.DuplicateEmail => Conflict($"User already exists with the provided email: {dto.Email}"),
+            UserUpdateResult.DuplicateEmail => Conflict("User already exists with the provided email"),
             UserUpdateResult.Success => NoContent(),
             _ => StatusCode(StatusCodes.Status500InternalServerError)
         };
-    }
-
-    [HttpDelete("{id:int}")]
-    [Authorize(Policy = "AdminOrManager")]
-    public async Task<IActionResult> Delete(int id)
-    {
-        bool deleted = await _userService.Delete(id);
-        if (!deleted) return NotFound($"No user was found with the provided id: {id}");
-        return NoContent();
     }
 
     [HttpPost("reset-password")]

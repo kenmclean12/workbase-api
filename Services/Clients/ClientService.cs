@@ -1,10 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using newproj.Data;
 using newproj.DTO.Client;
-using newproj.DTO.User;
 using newproj.Models.Addresses;
 using newproj.Models.Clients;
-using newproj.Models.Users;
 using newproj.Services.Clients;
 
 namespace newProj.Services.Clients;
@@ -34,7 +32,7 @@ public class ClientService(AppDbContext db) : IClientService
 
   public async Task<ClientMutateResult> Create(ClientCreateDTO dto)
   {
-    ClientMutateResult? nameEmailPhoneCheck = await CheckForDuplicateNameEmailPhone(dto.Name, dto.Email, dto.Phone);
+    ClientMutateResult? nameEmailPhoneCheck = await CheckForDuplicateNameEmailPhone(null, dto.Name, dto.Email, dto.Phone);
     if (nameEmailPhoneCheck is ClientMutateResult result) return result;
 
     await using var transaction = await _db.Database.BeginTransactionAsync();
@@ -49,19 +47,6 @@ public class ClientService(AppDbContext db) : IClientService
         var address = Address.Create(dto.AddressDTO, client.Id);
         _db.Addresses.Add(address);
       }
-
-      var superUserDto = new UserCreateDTO
-      {
-        FirstName = "SUPERUSER",
-        LastName = "SUPERUSER",
-        Email = dto.InitUserEmail,
-        Password = "SUPERUSER",
-        ClientId = client.Id,
-        Role = UserRole.SUPERADMIN
-      };
-
-      var superUser = User.Create(superUserDto);
-      _db.Users.Add(superUser);
 
       await _db.SaveChangesAsync();
       await transaction.CommitAsync();
@@ -80,7 +65,7 @@ public class ClientService(AppDbContext db) : IClientService
     var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == id);
     if (client is null) return ClientMutateResult.NotFound;
 
-    ClientMutateResult? nameEmailPhoneCheck = await CheckForDuplicateNameEmailPhone(dto.Name, dto.Email, dto.Phone);
+    ClientMutateResult? nameEmailPhoneCheck = await CheckForDuplicateNameEmailPhone(id, dto.Name, dto.Email, dto.Phone);
     if (nameEmailPhoneCheck is ClientMutateResult result) return result;
 
     client.Update(dto);
@@ -100,22 +85,22 @@ public class ClientService(AppDbContext db) : IClientService
     return true;
   }
 
-  private async Task<ClientMutateResult?> CheckForDuplicateNameEmailPhone(string? name, string? email, string? phone)
+  private async Task<ClientMutateResult?> CheckForDuplicateNameEmailPhone(int? id, string? name, string? email, string? phone)
   {
     if (name is not null)
     {
-      Client? existingNameClient = await _db.Clients.FirstOrDefaultAsync(c => c.Name == name);
+      Client? existingNameClient = await _db.Clients.FirstOrDefaultAsync(c => c.Name == name && c.Id != id);
       if (existingNameClient is not null) return ClientMutateResult.NameConflict;
     }
 
     if (email is not null)
     {
-      Client? existingEmailClient = await _db.Clients.FirstOrDefaultAsync(c => c.Email == email);
+      Client? existingEmailClient = await _db.Clients.FirstOrDefaultAsync(c => c.Email == email && c.Id != id);
       if (existingEmailClient is not null) return ClientMutateResult.EmailConflict;
     }
 
     if (phone is not null) {
-      Client? existingPhoneClient = await _db.Clients.FirstOrDefaultAsync(c => c.Phone == phone);
+      Client? existingPhoneClient = await _db.Clients.FirstOrDefaultAsync(c => c.Phone == phone && c.Id != id);
       if (existingPhoneClient is not null) return ClientMutateResult.PhoneConflict;
     }
 
