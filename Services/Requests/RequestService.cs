@@ -62,6 +62,19 @@ public class RequestService(AppDbContext db) : IRequestService
         return [.. requests.Select(r => r.ToResponse())];
     }
 
+    public async Task<ICollection<RequestResponseDTO>> FindRequestedByUserId(int userId)
+    {
+        ICollection<Request> requests = await _db.Requests
+              .Where(r => r.CreatedByUserId == userId)
+              .Include(r => r.Client)
+              .Include(r => r.CreatedByUser)
+              .OrderByDescending(r => r.UpdatedAt)
+              .ThenByDescending(r => r.CreatedAt)
+              .ToArrayAsync();
+
+        return [.. requests.Select(r => r.ToResponse())];
+    }
+
     public async Task<RequestCreateResult> Create(RequestCreateDTO dto, int createdByUserId)
     {
         User? createdByUser = await _db.Users.FindAsync(createdByUserId);

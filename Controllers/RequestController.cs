@@ -39,6 +39,12 @@ public class RequestController(IRequestService requestService) : ControllerBase
         return Ok(await _requestService.FindByUserId(userId));
     }
 
+    [HttpGet("requested/user/{userId:int}")]
+    public async Task<IActionResult> FindRequestedByUserId(int userId)
+    {
+        return Ok(await _requestService.FindRequestedByUserId(userId));
+    }
+
     [HttpPost]
     [Authorize(Policy = "BlockReadonly")]
     public async Task<IActionResult> Create(RequestCreateDTO dto)
